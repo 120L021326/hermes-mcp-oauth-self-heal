@@ -1,0 +1,5 @@
+name: mcp-oauth-self-heal
+version: 1.0.0
+description: Rebuilds stale MCP OAuth providers without deleting saved tokens.
+author: Local Hermes maintenance
+
