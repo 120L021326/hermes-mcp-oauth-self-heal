@@ -6,21 +6,22 @@ when an HTTP auth generator is cancelled while it is yielding a network
 request.  Reusing that provider makes every later reconnect time out.
 
 This user plugin wraps the manager at process startup.  On the next transport
-construction, a still-locked cached provider is detached from the in-memory
-cache and rebuilt from the existing token storage.  No token or client file is
-removed, and healthy providers retain Hermes' normal cache behaviour.
+construction, a still-locked cached provider is evicted through Hermes'
+public, token-preserving cache API and rebuilt from existing token storage.
+No token or client file is removed, and healthy providers retain Hermes'
+normal cache behaviour.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from types import MethodType
-from typing import Any, Callable
-
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_PATCH_MARKER = "_mcp_oauth_self_heal_patch_v1"
+_PATCH_MARKER = "_mcp_oauth_self_heal_patch_v2"
 
 
 def _provider_lock_is_held(provider: Any) -> bool:
@@ -34,48 +35,6 @@ def _provider_lock_is_held(provider: Any) -> bool:
         return bool(locked())
     except Exception:
         logger.debug("Could not inspect MCP OAuth provider lock", exc_info=True)
-        return False
-
-
-def _detach_provider_preserving_tokens(
-    manager: Any,
-    server_name: str,
-    provider: Any,
-) -> bool:
-    """Detach one cached provider while deliberately leaving disk state alone.
-
-    This mirrors the cache portion of ``MCPOAuthManager.remove`` but must not
-    call that method: ``remove`` also deletes the server's saved OAuth tokens.
-    Return False when a future Hermes version no longer exposes the compatible
-    cache shape, allowing the original provider to remain in use rather than
-    risking destructive or undefined behaviour.
-    """
-    entries_lock = getattr(manager, "_entries_lock", None)
-    entries = getattr(manager, "_entries", None)
-    key_fn = getattr(manager, "_key", None)
-    if entries_lock is None or not isinstance(entries, dict) or not callable(key_fn):
-        logger.warning(
-            "MCP OAuth self-heal is incompatible with this Hermes manager; "
-            "leaving provider '%s' unchanged",
-            server_name,
-        )
-        return False
-
-    try:
-        key = key_fn(server_name)
-        with entries_lock:
-            entry = entries.get(key)
-            if entry is None or getattr(entry, "provider", None) is not provider:
-                return False
-            entry.provider = None
-        return True
-    except Exception:
-        logger.warning(
-            "MCP OAuth self-heal could not detach provider '%s'; "
-            "leaving saved tokens and cache untouched",
-            server_name,
-            exc_info=True,
-        )
         return False
 
 
@@ -94,6 +53,14 @@ def _install_patch(manager: Any) -> bool:
         )
         return False
 
+    evict: Callable[..., Any] | None = getattr(manager, "evict", None)
+    if not callable(evict):
+        logger.warning(
+            "MCP OAuth self-heal is inactive: this Hermes version has no "
+            "token-preserving MCPOAuthManager.evict method"
+        )
+        return False
+
     def healing_get_or_build_provider(
         self: Any,
         server_name: str,
@@ -104,7 +71,15 @@ def _install_patch(manager: Any) -> bool:
         if provider is None or not _provider_lock_is_held(provider):
             return provider
 
-        if not _detach_provider_preserving_tokens(self, server_name, provider):
+        try:
+            evict(server_name)
+        except Exception:
+            logger.warning(
+                "MCP OAuth self-heal could not evict stale provider '%s'; "
+                "leaving saved tokens untouched",
+                server_name,
+                exc_info=True,
+            )
             return provider
 
         logger.warning(
@@ -145,4 +120,3 @@ def register(ctx: Any) -> None:
     from tools.mcp_oauth_manager import get_manager
 
     _install_patch(get_manager())
-
