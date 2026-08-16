@@ -1,6 +1,6 @@
 [project]
 name = "hermes-mcp-oauth-self-heal"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Temporary token-preserving recovery for stale Hermes MCP OAuth providers."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,4 +17,3 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["B", "E", "F", "I", "RUF", "UP"]
-

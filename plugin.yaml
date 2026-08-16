@@ -1,5 +1,5 @@
 name: mcp-oauth-self-heal
-version: 1.0.0-rc.1
+version: 1.0.0
 description: Rebuilds stale MCP OAuth providers without deleting saved tokens.
 author: Qi_Zi (120L021326)
 manifest_version: 1

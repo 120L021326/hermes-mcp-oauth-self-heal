@@ -12,8 +12,9 @@ client files.
 
 ## Status
 
-`v1.0.0-rc.1` is undergoing a 24-hour local soak test. The stable release will
-be published only after that test passes.
+`v1.0.0` is the stable interim compatibility release for Hermes Agent 0.20.1.
+Remove it after upgrading to the first Hermes Agent release that includes the
+upstream lifecycle fix linked below.
 
 This is an interim workaround until
 [NousResearch/hermes-agent#84963](https://github.com/NousResearch/hermes-agent/pull/84963)
@@ -25,8 +26,6 @@ Minimum validated Hermes version: **0.20.1**. Older versions without the public
 is inactive.
 
 ## Install
-
-After the stable release is published:
 
 ```shell
 hermes plugins install 120L021326/hermes-mcp-oauth-self-heal --enable
@@ -77,4 +76,3 @@ hermes plugins doctor --ci .
 ## License
 
 MIT
-
